@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <title>Shells at Sundown</title>
+  <link rel="icon" href="data:,">
+  <style>
+    :root { color-scheme: dark; background: #201814; color: #f8ead0; font-family: system-ui, sans-serif; }
+    html, body { height: 100%; margin: 0; }
+    #game { position: relative; margin-inline: auto; width: min(100%, 75vh); height: 100vh;
+      width: min(100%, 75dvh); height: 100dvh; background: #302218; }
+    #game[data-viewport="responsive"] { width: 100%; }
+    #unity-canvas { display: block; width: 100%; height: 100%; outline: 0; touch-action: none;
+      user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+    #safe-area { position: fixed; inset: 0; visibility: hidden; pointer-events: none;
+      padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+        env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+    #startup { position: absolute; inset: 0; display: grid; place-items: center; box-sizing: border-box;
+      padding: max(24px, env(safe-area-inset-top, 0px)) max(24px, env(safe-area-inset-right, 0px))
+        max(24px, env(safe-area-inset-bottom, 0px)) max(24px, env(safe-area-inset-left, 0px));
+      background: radial-gradient(ellipse at 50% 64%, #593620, #2b2119 70%); }
+    #startup[hidden] { display: none; }
+    #startup-panel { width: min(100%, 24rem); text-align: center; }
+    h1 { font-family: Georgia, serif; font-size: clamp(1.75rem, 7vw, 2.75rem); margin: 0 0 1rem; }
+    #status { min-height: 2.8em; line-height: 1.4; }
+    progress { width: 100%; height: .6rem; accent-color: #f3ad55; }
+    button { min-height: 44px; padding: .6em 1.1em; border: 0; border-radius: .3rem;
+      font: 700 1rem system-ui, sans-serif; background: #f3ad55; color: #231911; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <main id="game" data-viewport="responsive">
+    <canvas id="unity-canvas" aria-label="Shells at Sundown game" tabindex="-1"></canvas>
+    <div id="safe-area" aria-hidden="true"></div>
+    <section id="startup" aria-labelledby="game-title" data-state="loading">
+      <div id="startup-panel">
+        <h1 id="game-title">Shells at Sundown</h1>
+        <p id="status" role="status">Loading…</p>
+        <progress id="progress" aria-label="Loading progress" max="1" value="0"></progress>
+        <button id="reload" type="button" hidden>Reload game</button>
+        <button id="recover" type="button" hidden>Export crash report</button>
+        <p id="recovery-status" role="status" hidden></p>
+      </div>
+    </section>
+  </main>
+  <script src="TemplateData/foundation.js"></script>
+  <script src="TemplateData/run-diagnostics.js"></script>
+  <script>
+    (() => {
+      const canvas = document.getElementById("unity-canvas");
+      const startup = document.getElementById("startup");
+      const status = document.getElementById("status");
+      const progressBar = document.getElementById("progress");
+      const reload = document.getElementById("reload");
+      const recover = document.getElementById("recover");
+      const recoveryStatus = document.getElementById("recovery-status");
+      reload.addEventListener("click", () => location.reload());
+      recover.addEventListener("click", async () => {
+        const telemetry = window.ShellsRunTelemetry;
+        recoveryStatus.hidden = false;
+        recoveryStatus.textContent = "Checking for the last saved run…";
+        await telemetry.prepare();
+        const exported = telemetry.exportReport("", true, true);
+        recoveryStatus.textContent = exported === 1 ? "Crash report download requested." :
+          exported === 0 ? "No saved run data was found." : "The browser couldn’t download the report.";
+      });
+      function fail(message, kind = "startup", details = message) {
+        if (startup.dataset.state === "error") return;
+        window.ShellsRunTelemetry?.recordFailure(kind, details);
+        startup.dataset.state = "error";
+        startup.hidden = false;
+        status.textContent = message;
+        progressBar.hidden = true;
+        reload.hidden = false;
+        recover.hidden = !window.ShellsRunTelemetry;
+      }
+      canvas.addEventListener("webglcontextlost", event => {
+        event.preventDefault();
+        fail("Graphics were interrupted. Reload the game to start again.", "webgl-context-lost", event.statusMessage);
+      });
+      window.addEventListener("error", event => {
+        const message = event.message || "";
+        if (/WebAssembly|wasm|memory access out of bounds|out of memory/i.test(message))
+          fail("The game was interrupted. Reload to try again.", "browser-runtime-error", message);
+      });
+      if (location.protocol === "file:") {
+        fail("Open this build through a web server, then reload the page.");
+        return;
+      }
+      if (!window.ShellsFoundation) {
+        fail("The game’s browser setup could not be downloaded. Check the connection and reload.");
+        return;
+      }
+      const config = {
+        dataUrl: "Build/HighNoon-HTTPS.data.unityweb",
+        frameworkUrl: "Build/HighNoon-HTTPS.framework.js.unityweb",
+        codeUrl: "Build/HighNoon-HTTPS.wasm.unityweb",
+        streamingAssetsUrl: "StreamingAssets",
+        companyName: "DefaultCompany",
+        productName: "Shells at Sundown",
+        productVersion: "0.1.0",
+        devicePixelRatio: window.ShellsFoundation.canvasDevicePixelRatio(),
+        showBanner: (message, type) => {
+          if (type === "error") {
+            console.error(message);
+            fail("The game files could not be loaded. Check the connection and reload the game.", "unity-error", message);
+          } else {
+            console.warn(message);
+          }
+        },
+        errorHandler: message => {
+          console.error(message);
+          fail("The game could not start. Reload to try again.", "unity-runtime-error", message);
+          return true;
+        }
+      };
+      const loader = document.createElement("script");
+      loader.src = "Build/HighNoon-HTTPS.loader.js";
+      loader.onerror = () => fail("The game loader could not be downloaded. Check the connection and reload.");
+      loader.onload = async () => {
+        try {
+          await createUnityInstance(canvas, config, progress => {
+            if (startup.dataset.state !== "loading") return;
+            progressBar.value = progress;
+            status.textContent = progress < 1 ? "Loading… " + Math.round(progress * 100) + "%" : "Starting…";
+          });
+          if (startup.dataset.state === "loading") {
+            startup.dataset.state = "ready";
+            startup.hidden = true;
+          }
+        } catch (error) {
+          console.error(error);
+          fail("The game could not start. Check the connection and reload the game.", "unity-instantiation-error", error);
+        }
+      };
+      document.head.append(loader);
+    })();
+  </script>
+</body>
+</html>
