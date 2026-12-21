@@ -71,9 +71,9 @@
       </div>
     </section>
   </main>
-  <script src="TemplateData/device-performance.js?v=s26-1"></script>
-  <script src="TemplateData/foundation.js?v=s26-1"></script>
-  <script src="TemplateData/run-diagnostics.js?v=s26-1"></script>
+  <script src="TemplateData/device-performance.js?v=s26-fast-3"></script>
+  <script src="TemplateData/foundation.js?v=s26-fast-3"></script>
+  <script src="TemplateData/run-diagnostics.js?v=s26-fast-3"></script>
   <script>
     (() => {
       const canvas = document.getElementById("unity-canvas");
@@ -124,9 +124,9 @@
         return;
       }
       const config = {
-        dataUrl: "Build/WebGL.data.unityweb",
-        frameworkUrl: "Build/WebGL.framework.js.unityweb",
-        codeUrl: "Build/WebGL.wasm.unityweb",
+        dataUrl: "Build/WebGL.data.unityweb?v=s26-fast-3",
+        frameworkUrl: "Build/WebGL.framework.js.unityweb?v=s26-fast-3",
+        codeUrl: "Build/WebGL.wasm.unityweb?v=s26-fast-3",
         streamingAssetsUrl: "StreamingAssets",
         cacheControl: url => /\/route\/arena-\d+-[0-9a-f]{32}\.bundle$/i.test(url) ? "immutable" :
           /\.(?:data(?:\.unityweb)?|bundle)$/i.test(url) ? "must-revalidate" : "no-store",
@@ -149,7 +149,7 @@
         }
       };
       const loader = document.createElement("script");
-      loader.src = "Build/WebGL.loader.js";
+      loader.src = "Build/WebGL.loader.js?v=s26-fast-3";
       loader.onerror = () => fail("The game loader could not be downloaded. Check the connection and reload.");
       loader.onload = async () => {
         try {

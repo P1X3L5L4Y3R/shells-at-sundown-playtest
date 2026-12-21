@@ -73,7 +73,7 @@
       if (!meter || readOnly) return;
       meter.beginRun?.(runId);
       const sample = meter.snapshot();
-      sample.playtestBuild = "s26-fast-20261221-2";
+      sample.playtestBuild = "s26-fast-20261221-3";
       if (compact) {
         // Keep synchronous crash breadcrumbs short. Preserve full timelines
         // in the asynchronous checkpoint, and the latest values here.
