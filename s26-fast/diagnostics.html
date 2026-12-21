@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en" data-read-only-diagnostics="true">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <title>Playtest report · Shells at Sundown</title>
+  <link rel="icon" href="data:,">
+  <style>
+    @font-face { font-family: Rye; src: url("TemplateData/loading-heading.ttf") format("truetype"); font-display: swap; }
+    :root { color-scheme: dark; font: 1rem/1.45 system-ui, sans-serif; color: #ffeed3; background: #201814; }
+    body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center;
+      background: linear-gradient(#19181354, #1e140df5), url("TemplateData/loading-harbor.jpg") center / cover; }
+    main { box-sizing: border-box; width: min(100%, 30rem);
+      padding: max(2rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
+        max(2rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); }
+    section { background: #211a16f5; border: 1px solid #b77b45; padding: clamp(1rem, 5vw, 1.6rem);
+      box-shadow: 0 .7rem 2rem #100b0866; border-radius: .4rem; }
+    header { color: #ffc579; text-transform: uppercase; letter-spacing: .16em; font-size: .8rem; font-weight: 800; }
+    h1 { font: 400 clamp(1.5rem, 7.8vw, 2.35rem)/1.15 Rye, Georgia, serif; margin: .5rem 0 .8rem; }
+    p { margin: .65rem 0; color: #e6d4ba; }
+    dl { border-block: 1px solid #92683d; display: grid; grid-template-columns: auto 1fr;
+      gap: .4rem .85rem; padding: .8rem 0; font-variant-numeric: tabular-nums; }
+    dt, small { color: #dfc4a2; }
+    dd { margin: 0; text-align: right; overflow-wrap: anywhere; font-weight: 650; }
+    label { display: block; font-weight: 650; }
+    small { font-weight: 400; }
+    button, select { width: 100%; cursor: pointer; min-height: 3rem; margin-top: .65rem; font: inherit;
+      border: 1px solid #b77b45; border-radius: .3rem; color: inherit; background: #34271d; padding: .6rem; }
+    button { font-weight: 750; }
+    button:disabled { opacity: .5; cursor: default; }
+    button:focus-visible, select:focus-visible { outline: 2px solid #fff0cb; outline-offset: 2px; }
+    #latest { background: #f0be81; color: #231911; }
+    #refresh { color: #ffca83; border: none; background: transparent; margin-top: 0; }
+    #status { margin: .85rem 0 0; }
+    [hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <section aria-labelledby="heading">
+      <header>Shells at Sundown</header>
+      <h1 id="heading">Playtest report</h1>
+      <p>Read the last save in this browser without opening the game.</p>
+      <dl id="summary" hidden></dl>
+      <div id="actions" hidden>
+        <label for="heat">How did your phone feel? <small>(optional)</small></label>
+        <select id="heat">
+          <option value="">Skip this question</option>
+          <option value="cool">Cool</option>
+          <option value="warm">Warm</option>
+          <option value="hot">Hot</option>
+          <option value="very-hot">Very hot</option>
+        </select>
+        <button type="button" id="latest">Download report</button>
+        <button type="button" id="interrupted" hidden>Download interrupted run</button>
+      </div>
+      <p id="status" role="status">Checking saved reports…</p>
+      <button type="button" id="refresh">Refresh</button>
+    </section>
+  </main>
+  <script src="TemplateData/run-diagnostics.js?v=s26-1"></script>
+  <script>
+    (() => {
+      "use strict";
+      const byId = id => document.getElementById(id);
+      const notify = message => { byId("status").textContent = message; };
+      const telemetry = window.ShellsRunTelemetry;
+
+      function field(name, value) {
+        if (value == null || value === "") return;
+        const title = document.createElement("dt"), data = document.createElement("dd");
+        title.textContent = name;
+        data.textContent = value;
+        byId("summary").append(title, data);
+        byId("summary").hidden = false;
+      }
+
+      async function refresh() {
+        try {
+          await telemetry.prepare();
+          const { latest, interrupted, breadcrumb } = telemetry.savedSummary();
+          if (!latest && !interrupted) {
+            notify("No report found. Use the same browser and profile you played in, then refresh.");
+            return;
+          }
+          const saved = Date.parse(breadcrumb?.capturedUtc);
+          if (Number.isFinite(saved)) field("Saved", new Date(saved).toLocaleString());
+          field("Level", breadcrumb?.context?.map);
+          field("Wave", breadcrumb?.context?.localWave);
+          const device = breadcrumb?.devicePerformance;
+          field("Graphics", device?.graphics?.active);
+          const battery = device?.battery;
+          if (Number.isFinite(battery?.percent)) {
+            field("Battery", (Number.isFinite(battery.firstPercent) ? battery.firstPercent + "% → " : "") +
+              battery.percent + "%");
+          }
+          if (breadcrumb?.worstFrameMilliseconds > 0)
+            field("Worst frame", Math.round(breadcrumb.worstFrameMilliseconds) + " ms");
+          byId("latest").hidden = !latest;
+          byId("interrupted").hidden = !interrupted;
+          byId("actions").hidden = false;
+          notify("Download the JSON file to share your results.");
+        } catch (_) {
+          notify("Couldn’t read saved reports. Check browser storage access and refresh.");
+        }
+      }
+
+      async function download(interrupted) {
+        try {
+          const result = await telemetry.downloadSaved(interrupted, byId("heat").value);
+          if (result === 1) { notify("Download started. Check your Downloads folder."); return; }
+          if (result === 0) { notify("That report is unavailable. Refresh to check again."); return; }
+        } catch (_) { /* Show the same recovery guidance as a failed download. */ }
+        notify("Couldn’t start the download. Check download permissions and try again.");
+      }
+
+      byId("latest").onclick = () => download(false);
+      byId("interrupted").onclick = () => download(true);
+      byId("refresh").onclick = () => window.location.reload();
+      refresh();
+    })();
+  </script>
+</body>
+</html>
