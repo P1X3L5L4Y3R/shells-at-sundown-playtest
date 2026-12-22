@@ -1,0 +1,46 @@
+{
+  "edition": "thryl-endless",
+  "slug": "shells-at-sundown-endless",
+  "name": "Last Stand at Desert Fort",
+  "modeSupport": ["single"],
+  "orientation": "landscape",
+  "buildChannel": "production",
+  "releaseProfile": "endless-publisher",
+  "backend": { "apiBaseUrl": "https://thryl-prod.com" },
+  "integration": {
+    "mode": "live",
+    "allowNetwork": true,
+    "scorePolicy": "approved-points-total",
+    "allowGameIdFallback": false
+  },
+  "leaderboard": {
+    "enabled": true,
+    "metric": "combat_points_total",
+    "aggregation": "cumulative",
+    "scoreSubmitPath": "/in-game-score/points",
+    "topScorersPath": "/in-game-score/top-scorers"
+  },
+  "rewardedAds": {
+    "enabled": true,
+    "effectApproved": true,
+    "timeoutMs": 120000,
+    "adUnitIds": {
+      "android": "ca-app-pub-3470410930485681/1842083672",
+      "ios": "ca-app-pub-3470410930485681/2207906025"
+    },
+    "approvedBoosterNames": ["health_recovery", "free_upgrade", "player_revive"],
+    "analyticsNames": { "health_recovery": "health_recovery", "free_upgrade": "free_upgrade" }
+  },
+  "licenseControl": {
+    "enabled": true,
+    "endpointUrl": "https://script.google.com/macros/s/AKfycbw8kvWrMZ5_6Y8r2QdYsPCS7YHFUhT-FVPbtbLjbzYsBD4wnTeLo_ye0AKkTrtCAfcOjw/exec",
+    "publisherId": "THRYL",
+    "buildId": "SHELLS_AT_SUNDOWN_001",
+    "startupTimeoutMs": 8000,
+    "heartbeatSeconds": 60,
+    "networkGraceSeconds": 120,
+    "retryAttempts": 3,
+    "development": false,
+    "gameVersion": "1.0.0"
+  }
+}

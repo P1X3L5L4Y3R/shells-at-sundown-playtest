@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <title>Last Stand at Desert Fort</title>
+  <link rel="icon" href="data:,">
+  <style>
+    @font-face { font-family: Rye; src: url("TemplateData/loading-heading.ttf") format("truetype"); font-display: swap; }
+    :root { color-scheme: dark; background: #201814; color: #f8ead0; font-family: system-ui, sans-serif; }
+    html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
+    #game { position: relative; width: 100%; height: 100vh; height: 100dvh; background: #302218; }
+    #unity-canvas { display: block; width: 100%; height: 100%; outline: 0; touch-action: none; visibility: hidden; pointer-events: none;
+      user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+    #safe-area { position: fixed; inset: 0; visibility: hidden; pointer-events: none;
+      padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+        env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+    #startup { position: absolute; inset: 0; display: flex; align-items: end; box-sizing: border-box;
+      padding: max(1rem, env(safe-area-inset-top, 0px)) max(7%, env(safe-area-inset-right, 0px))
+        max(8vh, env(safe-area-inset-bottom, 0px)) max(7%, env(safe-area-inset-left, 0px));
+      background: linear-gradient(0deg, #17191a 0%, #20170fee 28%, #24170d55 62%, #22170e14 100%),
+        linear-gradient(90deg, #130e085c, transparent 80%),
+        #282018; }
+    #startup[hidden] { display: none; }
+    #startup-panel { width: min(100%, 52.5rem); }
+    #game-title { font-family: Rye, Georgia, serif; font-weight: 400; font-size: clamp(1.85rem, 6vw, 4rem);
+      line-height: 1.05; text-shadow: 0 3px 12px #190f0a; margin: 0 0 .9rem; text-wrap: balance; }
+    #status { margin: 0 0 1rem; line-height: 1.4; font-size: 1rem; }
+    #progress { display: block; width: min(100%, 30rem); height: .5rem; accent-color: #e19b53; margin-bottom: 1rem; }
+    #progress[hidden] { display: none; }
+    button { min-height: 44px; margin: .35rem .45rem .35rem 0; padding: .6em 1em;
+      border: 1px solid #b77b45; border-radius: .3rem; font: 700 1rem system-ui, sans-serif;
+      background: #f0be81; color: #231911; cursor: pointer; }
+    button:focus-visible { outline: 2px solid #fff0cb; outline-offset: 2px; }
+  </style>
+  <script src="storage.js"></script>
+  <script src="license-client.js"></script>
+  <script src="platform.js"></script>
+  <script src="release-config.js"></script>
+</head>
+<body>
+  <main id="game" data-viewport="responsive">
+    <canvas id="unity-canvas" aria-label="Shells at Sundown game" tabindex="-1"></canvas>
+    <div id="safe-area" aria-hidden="true"></div>
+    <section id="startup" aria-labelledby="game-title" data-state="authorizing">
+      <div id="startup-panel">
+        <h1 id="game-title">Last Stand at Desert Fort</h1>
+        <p id="status" role="status">Checking game availability</p>
+        <progress id="progress" aria-label="Loading progress" max="1"></progress>
+        <button id="license-retry" type="button" hidden>Retry</button>
+        <button id="reload" type="button" hidden>Reload game</button>
+      </div>
+    </section>
+  </main>
+  <script src="TemplateData/foundation.js"></script>
+  <script>
+    (() => {
+      'use strict';
+      const endlessEdition = "Last Stand at Desert Fort" === 'Last Stand at Desert Fort';
+      const canvas = document.getElementById('unity-canvas');
+      const startup = document.getElementById('startup');
+      const status = document.getElementById('status');
+      const progress = document.getElementById('progress');
+      const retry = document.getElementById('license-retry');
+      const reload = document.getElementById('reload');
+      const queue = [];
+      // Freeze once before scrubbing so credentials never enter asset URLs or Unity.
+      const launch = ThrylPlatform.parseLaunch(location.href);
+      try { history.replaceState(null, '', launch.scrubbedUrl); } catch {}
+      let unity = null, receiverReady = false, platform = null, licenseClient = null;
+      let releaseConfig = null, bootPromise = null, authorization = null, licenseAllowed = false;
+      let contextLost = false;
+
+      function flushQueue() {
+        if (!unity || !receiverReady) return;
+        while (queue.length) unity.SendMessage('THRYL.Platform', 'OnPlatformReply', queue.shift());
+      }
+      function send(message) {
+        queue.push(JSON.stringify(message));
+        flushQueue();
+      }
+      function emit(eventName, data) {
+        send({ id: '', ok: true, eventName, data: JSON.stringify(data) });
+      }
+      function show(state, message, canRetry, canReload) {
+        startup.dataset.state = state;
+        startup.hidden = false;
+        status.textContent = message;
+        progress.hidden = state !== 'loading' && state !== 'authorizing';
+        retry.hidden = !canRetry;
+        reload.hidden = !canReload;
+      }
+      function syncCanvas() {
+        const ready = !!unity && receiverReady && licenseAllowed && !contextLost;
+        canvas.style.visibility = ready ? 'visible' : 'hidden';
+        canvas.style.pointerEvents = ready ? 'auto' : 'none';
+        if (ready) {
+          startup.dataset.state = 'ready';
+          startup.hidden = true;
+        }
+      }
+      function licenseState(value) {
+        licenseAllowed = value.allowed === true;
+        if (platform) platform.setLicenseAllowed(licenseAllowed);
+        emit('license-state', value);
+        syncCanvas();
+        if (contextLost) return;
+        if (!licenseAllowed) {
+          show('blocked', value.message || 'Game temporarily unavailable. Please try again later.', true, false);
+        } else if (startup.dataset.state === 'blocked') {
+          show('loading', 'Starting the game', false, false);
+        }
+      }
+      window.ThrylBridge = {
+        call: async function (raw, target) {
+          let request;
+          try {
+            request = JSON.parse(raw);
+            if (!request || typeof request !== 'object' || typeof request.id !== 'string' || !request.id ||
+                typeof request.method !== 'string' || target !== 'THRYL.Platform') throw new Error('Invalid request');
+            if (request.method === 'init') {
+              receiverReady = true;
+              flushQueue();
+            }
+            const result = request.method === 'licenseRetry' ? await authorize() :
+              request.method === 'licenseState' ? licenseClient?.getState() ?? { allowed: licenseAllowed } : await platform.handle(request);
+            send({ id: request.id, ok: true, data: JSON.stringify(result) });
+            if (request.method === 'init') syncCanvas();
+          } catch {
+            send({ id: request && typeof request.id === 'string' ? request.id : '', ok: false, data: '', error: 'Platform operation failed' });
+          }
+        },
+        setQuality: function (low) {
+          if (window.ShellsFoundation) window.ShellsFoundation.setGraphicsPreset(low ? 0 : 1);
+        }
+      };
+      reload.addEventListener('click', () => location.reload());
+      canvas.addEventListener('contextmenu', event => event.preventDefault());
+      canvas.addEventListener('webglcontextlost', event => {
+        event.preventDefault();
+        contextLost = true;
+        if (platform) platform.handle({ method: 'cancelReward' }).catch(() => {});
+        emit('context-lost', {});
+        syncCanvas();
+        show('error', 'Graphics were interrupted. Reload to restore your latest saved progress.', false, true);
+      });
+      const buildUrl = 'Build';
+      const engineConfig = {
+        dataUrl: buildUrl + '/Site.data.unityweb',
+        frameworkUrl: buildUrl + '/Site.framework.js.unityweb',
+        codeUrl: buildUrl + '/Site.wasm.unityweb',
+        streamingAssetsUrl: 'StreamingAssets',
+        cacheControl: url => /\/route\/arena-\d+-[0-9a-f]{32}\.bundle$/i.test(url) ? "immutable" :
+          /\.(?:data(?:\.unityweb)?|bundle)$/i.test(url) ? "must-revalidate" : "no-store",
+        companyName: "DefaultCompany",
+        productName: "Last Stand at Desert Fort",
+        productVersion: "1.0.0",
+        devicePixelRatio: window.ShellsFoundation ? window.ShellsFoundation.canvasDevicePixelRatio() : Math.min(window.devicePixelRatio || 1, 2),
+        showBanner: function (message, type) {
+          if (type === 'error' && licenseAllowed && !contextLost)
+            show('error', 'The game files could not load. Check your connection and reload.', false, true);
+        }
+      };
+      function boot() {
+        if (bootPromise) return bootPromise;
+        if (!licenseAllowed || contextLost) return Promise.resolve();
+        show('loading', 'Loading the game', false, false);
+        bootPromise = new Promise((resolve, reject) => {
+          const script = document.createElement('script');
+          script.src = buildUrl + '/Site.loader.js';
+          script.onerror = () => reject(new Error('The game loader could not load. Check your connection and reload.'));
+          script.onload = () => {
+            if (!licenseAllowed || contextLost) { bootPromise = null; script.remove(); resolve(); return; }
+            createUnityInstance(canvas, engineConfig, fraction => {
+              if (!licenseAllowed || contextLost) return;
+              progress.value = fraction;
+              status.textContent = fraction >= 1 ? 'Starting the game' : 'Loading ' + Math.round(fraction * 100) + '%';
+            }).then(instance => {
+              unity = instance;
+              flushQueue();
+              emit('visibility', { hidden: document.hidden });
+              syncCanvas();
+              resolve();
+            }).catch(() => reject(new Error('The game could not start. Reload or try a supported device.')));
+          };
+          document.body.appendChild(script);
+        });
+        return bootPromise;
+      }
+      async function loadConfiguration() {
+        const controller = new AbortController();
+        let timer;
+        try {
+          return await Promise.race([
+            (async () => {
+              const response = await fetch(new URL('game.config.json', location.href), {
+                cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: controller.signal
+              });
+              if (!response.ok) throw new Error('Configuration unavailable');
+              const config = await response.json();
+              if (!ThrylReleaseConfig.validate(config, endlessEdition).canStart) throw new Error('Production configuration incomplete');
+              return config;
+            })(),
+            new Promise((resolve, reject) => {
+              timer = setTimeout(() => { controller.abort(); reject(new Error('Configuration timeout')); }, 8000);
+            })
+          ]);
+        } finally { clearTimeout(timer); }
+      }
+      async function authorize() {
+        if (authorization) return authorization;
+        retry.disabled = true;
+        authorization = (async () => {
+          try {
+            if (launch.mode !== 'single') {
+              const unsupported = { allowed: false, status: 'UNSUPPORTED_MODE', message: 'This game supports single player mode.' };
+              licenseState(unsupported);
+              return unsupported;
+            }
+            if (!releaseConfig) releaseConfig = await loadConfiguration();
+            if (!platform) platform = ThrylPlatform.create(window, { config: releaseConfig, launch, emit });
+            if (!licenseClient) licenseClient = ThrylLicense.create(window, {
+              config: releaseConfig.licenseControl, developmentBuild: false, onState: licenseState,
+              // Require a fresh decision on each Endless launch, even after a cached ACTIVE session.
+              storage: endlessEdition ? null : undefined
+            });
+            const result = await licenseClient.check();
+            if (result.allowed) void boot().catch(error => {
+              if (licenseAllowed && !contextLost) show('error', error.message, false, true);
+            });
+            return result;
+          } catch {
+            const result = { allowed: false, status: 'CONNECTION_REQUIRED', message: 'Game configuration or authorization is unavailable. Please try again later.' };
+            licenseState(result);
+            return result;
+          } finally { retry.disabled = false; authorization = null; }
+        })();
+        return authorization;
+      }
+      retry.addEventListener('click', () => { void authorize(); });
+      window.addEventListener('pagehide', event => {
+        if (event.persisted) return;
+        emit('visibility', { hidden: true });
+        if (licenseClient) licenseClient.dispose();
+        if (platform) platform.dispose();
+      });
+      window.addEventListener('pageshow', event => { if (event.persisted) licenseClient?.foreground(); });
+      void authorize();
+    })();
+  </script>
+</body>
+</html>

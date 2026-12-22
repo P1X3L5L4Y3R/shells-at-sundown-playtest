@@ -1,0 +1,77 @@
+{
+  "sourceCommit": "762551f6fcb1b64c579eebdbcffc4938bf4152b9",
+  "sourceBranch": "Pixel/Level_Design",
+  "sourceRepository": "https://github.com/harshbhardwaj2024-arch/shells-at-sundown",
+  "scene": "Assets/ShellsAtSundown/THRYL/Scenes/THRYL_DesertFort_Endless.unity",
+  "unity": "6000.3.10f1",
+  "siteBytes": 77220816,
+  "archiveBytes": 76873279,
+  "compression": "Brotli",
+  "files": [
+    {
+      "path": "Build/Site.data.unityweb",
+      "sha256": "9e43abf7461146f3deb934928fbb728b031d65fa319941b167c2e497c21ca178",
+      "bytes": 68773321
+    },
+    {
+      "path": "Build/Site.framework.js.unityweb",
+      "sha256": "d9da705bc12fd840febcb9958ef7203637177031b0a2bafedabc99b27bacff94",
+      "bytes": 84014
+    },
+    {
+      "path": "Build/Site.loader.js",
+      "sha256": "686d1f8ae374f4074aab8850f9fc22b9fdef2118e8c7d415dd8beabf50d68c77",
+      "bytes": 117893
+    },
+    {
+      "path": "Build/Site.wasm.unityweb",
+      "sha256": "220c6ab36f3f524ae96d0153a3d00f7909d82dca32aae50d03cf57c0e0f19511",
+      "bytes": 7984154
+    },
+    {
+      "path": "TemplateData/foundation.js",
+      "sha256": "c814e0ebe9e92420c3716b3bfa2a1a63c41d2cffd76d75c7e04bb96c4a2a172d",
+      "bytes": 10807
+    },
+    {
+      "path": "TemplateData/loading-heading-OFL.txt",
+      "sha256": "399b33eb38cdfc76b8665defa5f81d52e8193d630ad5858c893db6bc20031bc9",
+      "bytes": 4393
+    },
+    {
+      "path": "TemplateData/loading-heading.ttf",
+      "sha256": "b7edee5e615ae1b6b07e9d030c1309152bf3672a0e8a2a46293e273730f5adba",
+      "bytes": 183244
+    },
+    {
+      "path": "game.config.json",
+      "sha256": "c7ad307a2c35657e265bdb384ce2a03f829562166a66609ee4d942cc7210eda8",
+      "bytes": 1495
+    },
+    {
+      "path": "index.html",
+      "sha256": "9bf3eb0bdc5ac7b93b87d65cb9517f5a848aff29cdab214edef475257029aa2d",
+      "bytes": 13046
+    },
+    {
+      "path": "license-client.js",
+      "sha256": "c698bde0d0921209987dd9c0a58b8257391c3b1d1983b35217ba2f9e1e1ca3ba",
+      "bytes": 14344
+    },
+    {
+      "path": "platform.js",
+      "sha256": "6869a8a6d111dc62c77290d66eef25e5ae5e220ec0daf8b02a0ae4a8c219d73c",
+      "bytes": 19419
+    },
+    {
+      "path": "release-config.js",
+      "sha256": "cba7ed316d51a17560697bc58cdf9008be5af671d52c1658ea4a150e56d5951f",
+      "bytes": 6188
+    },
+    {
+      "path": "storage.js",
+      "sha256": "aeb4696a6590a0cb7d2265acc2ff4eda8c5a7f5faaeb3f1f14ba162cec7b3d11",
+      "bytes": 8498
+    }
+  ]
+}
